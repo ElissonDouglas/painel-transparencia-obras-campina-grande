@@ -179,6 +179,7 @@ const DOCS = {
 };
 
 function botao(url, rotulo) {
+  if (!/^https?:\/\//.test(url ?? '')) return '';
   return `<p><a class="botao" href="${esc(url)}" target="_blank" rel="noopener">${rotulo}</a></p>`;
 }
 
@@ -205,13 +206,14 @@ function geopb(dadosGeo) {
     .map(function (documento) {
       const chave = documento[0];
       const url = documento[1];
-      return `<li>${link(url, DOCS[chave])}</li>`;
+      if (!DOCS[chave]) return '';
+      return botao(url, `Baixar ${DOCS[chave]}`);
     })
     .join('');
 
   return `${dados}
   ${botao(dadosGeo.urlDetalhes, 'Ver ficha oficial no GeoPB')}
-  <ul>${documentos}</ul>`;
+  ${documentos}`;
 }
 
 function resumoGeo(obra) {
