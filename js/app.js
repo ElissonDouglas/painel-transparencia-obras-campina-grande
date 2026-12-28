@@ -298,6 +298,30 @@ function contrato(dadosContrato) {
 </section>`;
 }
 
+// Monta o endereço compartilhável da obra, mantendo o restante da URL
+function urlDaObra(obraId) {
+  const url = new URL(window.location.href);
+  url.searchParams.set('obra', obraId);
+  url.hash = '';
+  return url;
+}
+
+async function copiarLinkObra(botao) {
+  const url = urlDaObra(botao.dataset.id);
+  const textoBotao = botao.querySelector('.botao-copiar-texto');
+
+  try {
+    await navigator.clipboard.writeText(url.toString());
+    textoBotao.textContent = 'Link copiado!';
+  } catch (erro) {
+    textoBotao.textContent = 'Não foi possível copiar';
+  }
+
+  setTimeout(function () {
+    textoBotao.textContent = 'Copiar link desta obra';
+  }, 2000);
+}
+
 function abrir(obra, coleta) {
   const dados = campos([
     ['Situação na fonte', texto(obra.situacaoOriginal)],
@@ -320,6 +344,18 @@ function abrir(obra, coleta) {
   $('detalhe-corpo').innerHTML = `
     <h2 id="detalhe-titulo">Obra ${obra.numero}/${obra.ano}</h2>
     <p>${esc(texto(obra.objetoCompleto))}</p>
+    <p>
+      <button type="button" class="botao-copiar" data-id="${esc(obra.obraId)}">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="18" cy="5" r="3"></circle>
+          <circle cx="6" cy="12" r="3"></circle>
+          <circle cx="18" cy="19" r="3"></circle>
+          <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+          <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+        </svg>
+        <span class="botao-copiar-texto">Copiar link desta obra</span>
+      </button>
+    </p>
     <p>${selosDetalhe(obra)}</p>
     ${resumoGeo(obra)}
     ${dados}
@@ -327,7 +363,10 @@ function abrir(obra, coleta) {
     ${textoGeo}
     ${contratos}`;
 
+  history.replaceState(null, '', urlDaObra(obra.obraId));
   $('detalhe').showModal();
+  // Sempre começa do topo, mesmo ao abrir outra obra depois de rolar
+  $('detalhe-corpo').scrollTop = 0;
 }
 
 function desenhar() {
@@ -466,7 +505,33 @@ async function iniciar() {
       abrir(obraEncontrada, meta.dataColeta);
     });
 
+    $('detalhe').addEventListener('click', function (evento) {
+      const botaoClicado = evento.target.closest('.botao-copiar');
+      if (!botaoClicado) return;
+
+      copiarLinkObra(botaoClicado);
+    });
+
+    // Ao fechar o modal (botão, Esc ou clique fora), tira o ?obra da URL
+    $('detalhe').addEventListener('close', function () {
+      const url = new URL(window.location.href);
+      if (!url.searchParams.has('obra')) return;
+
+      url.searchParams.delete('obra');
+      history.replaceState(null, '', url);
+    });
+
     aplicar();
+
+    // Se a página foi aberta com ?obra=..., abre o modal dessa obra
+    const obraIdUrl = new URLSearchParams(window.location.search).get('obra');
+    if (obraIdUrl) {
+      const obraInicial = obras.find(function (obra) {
+        return obra.obraId === obraIdUrl;
+      });
+
+      if (obraInicial) abrir(obraInicial, meta.dataColeta);
+    }
   } catch (erro) {
     console.error(erro);
     $('contagem').textContent = 'Não foi possível carregar os dados. Abra o projeto por um servidor local (não por file://) e recarregue.';

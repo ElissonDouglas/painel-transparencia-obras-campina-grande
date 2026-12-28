@@ -105,6 +105,16 @@ h1 {
   font-weight: 400;
 }
 
+.botao-copiar {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+}
+
+.botao-copiar svg {
+  flex: 0 0 auto;
+}
+
 .aviso {
   max-width: 70ch;
   margin-bottom: 0;
@@ -299,7 +309,9 @@ dd {
 /* Modal de detalhes */
 dialog {
   width: min(44rem, 94vw);
-  max-height: 90vh;
+  max-height: 88vh;
+  max-height: 88dvh;
+  margin: auto;
   padding: 0;
   overflow: hidden;
   color: inherit;
@@ -316,13 +328,19 @@ dialog[open] {
 dialog > form {
   flex: 0 0 auto;
   padding: .75rem 1rem;
+  padding-bottom: calc(.75rem + env(safe-area-inset-bottom));
   background: var(--papel);
-  border-bottom: 1px solid var(--linha);
+  border-top: 1px solid var(--linha);
+}
+
+dialog > form button {
+  width: 100%;
+  min-height: 2.75rem;
 }
 
 #detalhe-corpo {
   min-height: 0;
-  padding: 0 1rem 1rem;
+  padding: .75rem 1rem 1rem;
   overflow-y: auto;
 }
 
