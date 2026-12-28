@@ -4,16 +4,30 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Obras públicas de Campina Grande</title>
+  <meta name="description" content="Painel independente de obras públicas de Campina Grande/PB, com dados do Portal da Transparência, da SECOB e do GeoPB (TCE-PB).">
+  <link rel="icon" type="image/png" href="public/favicon.png">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:site_name" content="Obras públicas de Campina Grande">
+  <meta property="og:title" content="Obras públicas de Campina Grande">
+  <meta property="og:description" content="Painel independente de obras públicas de Campina Grande/PB, com dados do Portal da Transparência, da SECOB e do GeoPB (TCE-PB).">
+  <meta property="og:url" content="https://elissondouglas.github.io/painel-transparencia-obras-campina-grande/">
+  <meta property="og:image" content="https://elissondouglas.github.io/painel-transparencia-obras-campina-grande/public/og-preview.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="825">
+  <meta property="og:image:alt" content="Cabeçalho do painel de obras públicas de Campina Grande com o valor total contratado de R$ 973,2 milhões.">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
   <header>
     <h1>Obras públicas de Campina Grande</h1>
-    <p>Projeto acadêmico independente, sem vínculo com a Prefeitura ou o TCE-PB. Coleta: Prefeitura em <strong id="coleta">…</strong>; GeoPB/TCE-PB em <strong id="coleta-geopb">…</strong>.</p>
+    <p>Projeto acadêmico independente, sem vínculo com a Prefeitura ou o TCE-PB.</p>
     <p class="total"><span>Valor total contratado</span> <strong id="total">…</strong> <small id="total-exato" class="total-exato">…</small></p>
     <ul id="indicadores"></ul>
-    <p class="aviso-curto">A base municipal não registra conclusões desde <strong id="ultima-conclusao">…</strong>. Isso não confirma atraso.</p>
+    <p class="aviso-curto">A Prefeitura não registra conclusões desde <strong id="ultima-conclusao">…</strong>, então prazo ultrapassado não significa obra atrasada.</p>
     <details class="entenda">
       <summary>Entenda esses números</summary>
       <p class="nota">Soma cada número de contrato uma única vez, pois o mesmo contrato pode aparecer em várias obras. Não representa valor pago nem executado.</p>
@@ -43,7 +57,7 @@
     <ul id="lista"></ul>
     <button type="button" id="mais" hidden>Mostrar mais obras</button>
   </main>
-  <footer>Fontes: Portal da Transparência de Campina Grande Portal de Obras da SECOB e GeoPB (TCE-PB). A base é um retrato da data de coleta e pode estar incompleta ou desatualizada.</footer>
+  <footer>Fontes: Portal da Transparência de Campina Grande, Portal de Obras da SECOB e GeoPB (TCE-PB). Coleta: Prefeitura em <strong id="coleta">…</strong>; GeoPB/TCE-PB em <strong id="coleta-geopb">…</strong>. A base é um retrato da data de coleta e pode estar incompleta ou desatualizada.</footer>
   <dialog id="detalhe" aria-labelledby="detalhe-titulo">
     <div id="detalhe-corpo"></div>
     <form method="dialog"><button>Fechar</button></form>

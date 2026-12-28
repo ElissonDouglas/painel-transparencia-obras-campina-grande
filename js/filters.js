@@ -1,4 +1,4 @@
-import { semAcento } from './utils.js';
+import { semAcento, agruparOrgao } from './utils.js';
 
 // Monta um texto único de cada obra para a busca textual
 export function indexar(obras) {
@@ -57,7 +57,7 @@ export function filtrar(obras, filtros) {
     if (!encontrouTodos) return false;
     if (filtros.situacao && obra.situacaoOriginal !== filtros.situacao) return false;
     if (filtros.ano && String(obra.ano) !== filtros.ano) return false;
-    if (filtros.orgao && obra.orgao !== filtros.orgao) return false;
+    if (filtros.orgao && agruparOrgao(obra.orgao) !== filtros.orgao) return false;
 
     if (filtros.geopb) {
       if (filtros.geopb === 'com') {

@@ -1,4 +1,4 @@
-import { texto, moeda, data, esc, link, semAcento, tituloCard } from './utils.js';
+import { texto, moeda, data, esc, link, semAcento, tituloCard, tituloLocal, agruparOrgao } from './utils.js';
 import { indexar, filtrar } from './filters.js';
 
 function $(id) {
@@ -9,6 +9,7 @@ const PAGINA = 30;
 let obras = [];
 let resultado = [];
 let visiveis = PAGINA;
+let titulosRepetidos = new Set();
 
 function plural(quantidade, singular, pluralTexto) {
   return `${quantidade} ${quantidade === 1 ? singular : pluralTexto}`;
@@ -40,6 +41,23 @@ function valorResumido(valor) {
   return moeda(valor);
 }
 
+// Cor semântica do selo conforme a situação informada pelo GeoPB
+function classeStatusGeo(situacao) {
+  const valor = semAcento(situacao);
+
+  if (!valor || valor.includes('sem conclusao') || valor.includes('nao informado')) {
+    return 'status-neutro';
+  }
+
+  // Atrasada só fica vermelho quando vem explicitamente do GeoPB
+  if (valor.includes('atras')) return 'status-atrasada';
+  if (valor.includes('execu')) return 'status-execucao';
+  if (valor.includes('conclu') || valor.includes('finalizada por conclusao')) return 'status-concluida';
+
+  // Inclui "Finalizada Administrativa ou Judicialmente"
+  return 'status-neutro';
+}
+
 // Monta o selo do GeoPB usado no modal (com o resumo completo quando há várias situações)
 function selosGeo(obra, resumir) {
   if (!obra.situacoesGeoPB.length) return '';
@@ -57,13 +75,13 @@ function selosGeo(obra, resumir) {
       compartilhado = ` — contratos compartilhados com ${outrasObras(resumo.outrasObrasComContratoCompartilhado)}`;
     }
 
-    return `<span class="selo geo resumo">GeoPB (TCE-PB): ${obra.situacoesGeoPB.length} situações em contratos diferentes — ${situacoes}${compartilhado} (ver detalhes)</span>`;
+    return `<span class="selo geo resumo status-neutro">GeoPB (TCE-PB): ${obra.situacoesGeoPB.length} situações em contratos diferentes — ${situacoes}${compartilhado} (ver detalhes)</span>`;
   }
 
   const sufixo = obra.possuiContratoCompartilhado ? ' (contrato compartilhado)' : '';
   return obra.situacoesGeoPB
     .map(function (situacao) {
-      return `<span class="selo geo">Situação GeoPB (TCE-PB): ${esc(situacao)}${sufixo}</span>`;
+      return `<span class="selo geo ${classeStatusGeo(situacao)}">Situação GeoPB (TCE-PB): ${esc(situacao)}${sufixo}</span>`;
     })
     .join('');
 }
@@ -73,10 +91,10 @@ function selosGeoCard(obra) {
   if (!obra.situacoesGeoPB.length) return '';
 
   if (obra.situacoesGeoPB.length > 1) {
-    return `<span class="selo geo">GeoPB: ${obra.situacoesGeoPB.length} situações diferentes</span>`;
+    return `<span class="selo geo status-neutro">GeoPB: ${obra.situacoesGeoPB.length} situações diferentes</span>`;
   }
 
-  return `<span class="selo geo">GeoPB: ${esc(obra.situacoesGeoPB[0])}</span>`;
+  return `<span class="selo geo ${classeStatusGeo(obra.situacoesGeoPB[0])}">GeoPB: ${esc(obra.situacoesGeoPB[0])}</span>`;
 }
 
 // Agrupa situações equivalentes das duas fontes para comparar sem contradição
@@ -86,7 +104,9 @@ function grupoSituacao(situacao) {
   if (!valor) return '';
   // Ausência de conclusão informada não é uma situação que possa divergir
   if (valor.includes('sem conclusao') || valor.includes('nao informado')) return '';
-  if (valor.includes('conclu') || valor.includes('finaliz')) return 'encerrada';
+  // Encerrada na Justiça não é o mesmo que concluída
+  if (valor.includes('finalizada administrativa') || valor.includes('judicialmente')) return 'finalizada_administrativa';
+  if (valor.includes('conclu') || valor.includes('finalizada por conclusao')) return 'concluida';
   if (valor.includes('execu') || valor.includes('andamento')) return 'execucao';
   if (valor.includes('atras')) return 'atrasada';
   if (valor.includes('paralis')) return 'paralisada';
@@ -123,7 +143,7 @@ function selosCard(obra) {
   }
 
   if (obra.prazoUltrapassadoNaColeta) {
-    selos.push('<span class="selo">Prazo previsto ultrapassado</span>');
+    selos.push('<span class="selo status-neutro">Prazo previsto ultrapassado</span>');
   }
   if (obra.possuiDistrato) {
     selos.push('<span class="selo">Contrato com distrato</span>');
@@ -136,19 +156,13 @@ function selosDetalhe(obra) {
   const selos = [];
 
   if (obra.prazoUltrapassadoNaColeta) {
-    selos.push('Prazo previsto ultrapassado — situação não atualizada na fonte');
+    selos.push('<span class="selo status-neutro">Prazo previsto ultrapassado — situação não atualizada na fonte</span>');
   }
-  if (obra.possuiDistrato) selos.push('Possui contrato com distrato');
-  if (obra.possuiMultiplosContratos) selos.push('Múltiplos contratos vinculados');
-  if (obra.mencionaRegistroDePrecos) selos.push('SRP (Sistema de Registro de Preços)');
+  if (obra.possuiDistrato) selos.push('<span class="selo">Possui contrato com distrato</span>');
+  if (obra.possuiMultiplosContratos) selos.push('<span class="selo">Múltiplos contratos vinculados</span>');
+  if (obra.mencionaRegistroDePrecos) selos.push('<span class="selo">SRP (Sistema de Registro de Preços)</span>');
 
-  const html = selos
-    .map(function (nomeSelo) {
-      return `<span class="selo">${nomeSelo}</span>`;
-    })
-    .join('');
-
-  return html + selosGeo(obra, true);
+  return selos.join('') + selosGeo(obra, true);
 }
 
 function rotuloValor(obra) {
@@ -271,8 +285,30 @@ function resumoGeo(obra) {
   </div>`;
 }
 
+function identificarTitulosRepetidos() {
+  const contagem = new Map();
+
+  obras.forEach(function (obra) {
+    const titulo = tituloCard(texto(obra.objetoCompleto));
+    contagem.set(titulo, (contagem.get(titulo) || 0) + 1);
+  });
+
+  titulosRepetidos = new Set();
+  contagem.forEach(function (quantidade, titulo) {
+    if (quantidade > 1) titulosRepetidos.add(titulo);
+  });
+}
+
+function tituloDoCard(obra) {
+  const titulo = tituloCard(texto(obra.objetoCompleto));
+  if (!titulosRepetidos.has(titulo)) return titulo;
+
+  const local = tituloLocal(obra.localizacao);
+  return local ? `${titulo}: ${local}` : titulo;
+}
+
 function item(obra) {
-  const titulo = esc(tituloCard(texto(obra.objetoCompleto)));
+  const titulo = esc(tituloDoCard(obra));
   const tituloCompleto = esc(texto(obra.objetoCompleto));
   return `<li class="card-obra">
   <div class="card-conteudo">
@@ -346,7 +382,7 @@ async function copiarLinkObra(botao) {
 function abrir(obra, coleta) {
   const dados = campos([
     ['Situação na fonte', texto(obra.situacaoOriginal)],
-    ['Órgão', texto(obra.orgao)],
+    ['Órgão', agruparOrgao(texto(obra.orgao))],
     ['Localização', texto(obra.localizacao)],
     ['Início', data(obra.dataInicio)],
     ['Previsão', data(obra.dataPrevisao)],
@@ -445,10 +481,11 @@ function rotularOpcao(nome, valor, rotulo) {
   if (opcao) opcao.textContent = rotulo;
 }
 
-function valoresUnicos(campo) {
+function valoresUnicos(campo, transformar) {
   const valores = obras
     .map(function (obra) {
-      return obra[campo];
+      const valor = obra[campo];
+      return transformar ? transformar(valor) : valor;
     })
     .filter(Boolean);
 
@@ -464,10 +501,11 @@ async function iniciar() {
     const meta = json.meta;
     obras = json.obras;
     indexar(obras);
+    identificarTitulosRepetidos();
 
     opcoes('situacao', valoresUnicos('situacaoOriginal'));
     opcoes('ano', valoresUnicos('ano').reverse());
-    opcoes('orgao', valoresUnicos('orgao'));
+    opcoes('orgao', valoresUnicos('orgao', agruparOrgao));
 
     const situacoesGeo = [...new Set(
       obras.flatMap(function (obra) {
@@ -543,6 +581,20 @@ async function iniciar() {
     });
 
     $('detalhe').addEventListener('click', function (evento) {
+      const modal = $('detalhe');
+
+      // Clique no fundo escuro (fora do retângulo do modal) fecha
+      if (evento.target === modal) {
+        const retangulo = modal.getBoundingClientRect();
+        const fora = evento.clientX < retangulo.left || evento.clientX > retangulo.right ||
+          evento.clientY < retangulo.top || evento.clientY > retangulo.bottom;
+
+        if (fora) {
+          modal.close();
+          return;
+        }
+      }
+
       const botaoClicado = evento.target.closest('.botao-copiar');
       if (!botaoClicado) return;
 

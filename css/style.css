@@ -103,13 +103,36 @@ h1 {
 
 /* Selos e avisos */
 .selo.geo {
-  background: var(--tinta);
-  color: #fff;
   font-weight: 600;
 }
 
 .selo.geo.resumo {
   display: block;
+}
+
+/* Cores semânticas dos status (o texto do selo continua sempre visível) */
+.selo.status-concluida {
+  background: #e6f4ea;
+  color: #135c2d;
+  border-left-color: #1e8e3e;
+}
+
+.selo.status-execucao {
+  background: #fef7e0;
+  color: #7a5200;
+  border-left-color: #f9ab00;
+}
+
+.selo.status-atrasada {
+  background: #fce8e6;
+  color: #a50e0e;
+  border-left-color: #d93025;
+}
+
+.selo.status-neutro {
+  background: #eef1f4;
+  color: #3c4043;
+  border-left-color: #80868b;
 }
 
 .selo.divergencia {
@@ -370,6 +393,26 @@ section {
 
 /* Telas pequenas (celular) */
 @media (max-width: 40rem) {
+  /* Cabeçalho mais compacto no celular para os cards aparecerem logo */
+  header {
+    padding-top: 1rem;
+    padding-bottom: 1rem;
+  }
+
+  .total strong {
+    font-size: clamp(1.85rem, 9vw, 2.4rem);
+  }
+
+  #indicadores {
+    gap: .35rem 1.25rem;
+    margin: .75rem 0;
+    font-size: .9rem;
+  }
+
+  #indicadores strong {
+    font-size: 1.2rem;
+  }
+
   #lista > li {
     grid-template-columns: 1fr;
   }
