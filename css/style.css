@@ -45,6 +45,16 @@ h1 {
   color: var(--placa);
 }
 
+.aviso-curto {
+  max-width: 70ch;
+  margin: .75rem 0 0;
+  padding: .5rem .75rem;
+  color: #fff;
+  background: #1d3d55;
+  border-left: 4px solid var(--placa);
+  font-size: .9rem;
+}
+
 .nota {
   max-width: 70ch;
   font-size: .875rem;
@@ -86,6 +96,13 @@ h1 {
 
 .selo.geo.resumo {
   display: block;
+}
+
+.selo.divergencia {
+  color: #4d6271;
+  background: #eef1f0;
+  border-left-color: #4d6271;
+  font-weight: 400;
 }
 
 .aviso {

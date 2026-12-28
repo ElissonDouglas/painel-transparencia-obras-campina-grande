@@ -1,4 +1,4 @@
-import { texto, moeda, data, esc, link } from './utils.js';
+import { texto, moeda, data, esc, link, semAcento, tituloCard } from './utils.js';
 import { indexar, filtrar } from './filters.js';
 
 function $(id) {
@@ -58,21 +58,57 @@ function selosGeoCard(obra) {
   return `<span class="selo geo">GeoPB: ${esc(obra.situacoesGeoPB[0])}</span>`;
 }
 
+// Agrupa situações equivalentes das duas fontes para comparar sem contradição
+function grupoSituacao(situacao) {
+  const valor = semAcento(situacao);
+
+  if (!valor) return '';
+  // Ausência de conclusão informada não é uma situação que possa divergir
+  if (valor.includes('sem conclusao') || valor.includes('nao informado')) return '';
+  if (valor.includes('conclu') || valor.includes('finaliz')) return 'encerrada';
+  if (valor.includes('execu') || valor.includes('andamento')) return 'execucao';
+  if (valor.includes('atras')) return 'atrasada';
+  if (valor.includes('paralis')) return 'paralisada';
+  if (valor.includes('abandon')) return 'abandonada';
+
+  return valor;
+}
+
+// Só compara quando o GeoPB tem uma situação única; com várias, cada uma é de um contrato diferente
+function fontesDivergem(obra) {
+  if (obra.situacoesGeoPB.length !== 1) return false;
+
+  const grupoMunicipal = grupoSituacao(obra.situacaoOriginal);
+  const grupoGeo = grupoSituacao(obra.situacoesGeoPB[0]);
+  if (!grupoMunicipal || !grupoGeo) return false;
+
+  return grupoMunicipal !== grupoGeo;
+}
+
 function selosCard(obra) {
   const selos = [];
 
-  if (obra.prazoUltrapassadoNaColeta) selos.push('Prazo previsto ultrapassado');
-  if (obra.possuiDistrato) selos.push('Contrato com distrato');
-  if (obra.possuiMultiplosContratos) selos.push('Vários contratos vinculados');
-  if (obra.mencionaRegistroDePrecos) selos.push('Registro de preços');
+  // Com cruzamento no GeoPB, a situação dele é o selo principal do card
+  if (obra.situacoesGeoPB.length > 0) {
+    selos.push(selosGeoCard(obra));
 
-  const html = selos
-    .map(function (nomeSelo) {
-      return `<span class="selo">${nomeSelo}</span>`;
-    })
-    .join('');
+    if (fontesDivergem(obra)) {
+      selos.push('<span class="selo divergencia" title="A situação informada pela Prefeitura é diferente da situação do GeoPB">Fontes divergem</span>');
+    } else if (obra.possuiDistrato) {
+      selos.push('<span class="selo">Contrato com distrato</span>');
+    }
 
-  return html + selosGeoCard(obra);
+    return selos.join('');
+  }
+
+  if (obra.prazoUltrapassadoNaColeta) {
+    selos.push('<span class="selo">Prazo previsto ultrapassado</span>');
+  }
+  if (obra.possuiDistrato) {
+    selos.push('<span class="selo">Contrato com distrato</span>');
+  }
+
+  return selos.join('');
 }
 
 function selosDetalhe(obra) {
@@ -215,10 +251,11 @@ function resumoGeo(obra) {
 }
 
 function item(obra) {
-  const titulo = esc(texto(obra.objetoCompleto));
+  const titulo = esc(tituloCard(texto(obra.objetoCompleto)));
+  const tituloCompleto = esc(texto(obra.objetoCompleto));
   return `<li class="card-obra">
   <div class="card-conteudo">
-    <h3 class="card-titulo" title="${titulo}">${titulo}</h3>
+    <h2 class="card-titulo" title="${tituloCompleto}">${titulo}</h2>
     <p class="card-local">Obra ${obra.numero}/${obra.ano}. ${esc(texto(obra.localizacao))}</p>
     <p class="card-selos">${selosCard(obra)}</p>
   </div>
@@ -296,7 +333,9 @@ function abrir(obra, coleta) {
 function desenhar() {
   $('lista').innerHTML = resultado.slice(0, visiveis).map(item).join('');
 
-  if (resultado.length) {
+  if (resultado.length === 1) {
+    $('contagem').textContent = '1 obra encontrada';
+  } else if (resultado.length) {
     $('contagem').textContent = `${resultado.length.toLocaleString('pt-BR')} obras encontradas`;
   } else {
     $('contagem').textContent = 'Nenhuma obra encontrada. Tente outro termo ou limpe os filtros.';
