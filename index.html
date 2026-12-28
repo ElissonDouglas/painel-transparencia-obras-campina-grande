@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Obras públicas de Campina Grande</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header>
+    <h1>Obras públicas de Campina Grande</h1>
+    <p>Projeto acadêmico independente, sem vínculo com a Prefeitura ou o TCE-PB. Coleta: Prefeitura em <strong id="coleta">…</strong>; GeoPB/TCE-PB em <strong id="coleta-geopb">…</strong>.</p>
+    <p class="total"><span>Valor total contratado</span> <strong id="total">…</strong></p>
+    <ul id="indicadores"></ul>
+    <details class="entenda">
+      <summary>Entenda esses números</summary>
+      <p class="nota">Soma cada número de contrato uma única vez, pois o mesmo contrato pode aparecer em várias obras. Não representa valor pago nem executado.</p>
+      <p class="aviso">A base municipal desta exportação não registra conclusões após <strong id="ultima-conclusao">…</strong>. Por isso, “prazo ultrapassado” indica ausência de atualização na fonte, não atraso confirmado. Quando houver cruzamento, veja também a situação informada pelo GeoPB.</p>
+    </details>
+  </header>
+  <main>
+    <form id="filtros" role="search">
+      <label>Buscar obra <input type="search" name="busca" placeholder="Ex: nome da rua, bairro, escola ou empresa"></label>
+      <details class="filtros-extras">
+        <summary>Filtrar e ordenar</summary>
+        <div class="campos-filtro">
+          <label>Situação <select name="situacao"><option value="">Todas</option></select></label>
+          <label>Ano <select name="ano"><option value="">Todos</option></select></label>
+          <label>Órgão <select name="orgao"><option value="">Todos</option></select></label>
+          <label>Situação GeoPB (por contrato) <select name="geopb"><option value="">Todas as obras</option><option value="com">Com dados do GeoPB</option><option value="multi">Com múltiplas situações no GeoPB</option></select></label>
+          <label>Ordenar por <select name="ordem">
+            <option value="recentes">Início mais recente</option><option value="antigas">Início mais antigo</option>
+            <option value="nome">Nome do objeto</option><option value="valor">Maior valor vinculado</option>
+          </select></label>
+          <button type="reset">Limpar filtros</button>
+        </div>
+        <p class="nota-filtro">A situação GeoPB é exibida por contrato vinculado: uma obra com vários contratos pode aparecer em mais de uma situação.</p>
+      </details>
+    </form>
+    <p id="contagem" aria-live="polite">Carregando obras…</p>
+    <ul id="lista"></ul>
+    <button type="button" id="mais" hidden>Mostrar mais obras</button>
+  </main>
+  <footer>Fontes: Portal da Transparência de Campina Grande Portal de Obras da SECOB e GeoPB (TCE-PB). A base é um retrato da data de coleta e pode estar incompleta ou desatualizada.</footer>
+  <dialog id="detalhe" aria-labelledby="detalhe-titulo">
+    <form method="dialog"><button>Fechar</button></form>
+    <div id="detalhe-corpo"></div>
+  </dialog>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

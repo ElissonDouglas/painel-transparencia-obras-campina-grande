@@ -1,0 +1,437 @@
+import { texto, moeda, data, esc, link } from './utils.js';
+import { indexar, filtrar } from './filters.js';
+
+function $(id) {
+  return document.getElementById(id);
+}
+
+const PAGINA = 30;
+let obras = [];
+let resultado = [];
+let visiveis = PAGINA;
+
+function plural(quantidade, singular, pluralTexto) {
+  return `${quantidade} ${quantidade === 1 ? singular : pluralTexto}`;
+}
+
+function outrasObras(quantidade) {
+  if (quantidade === 1) return 'outra obra';
+  return `outras ${quantidade} obras`;
+}
+
+// Monta o selo do GeoPB usado no modal (com o resumo completo quando há várias situações)
+function selosGeo(obra, resumir) {
+  if (!obra.situacoesGeoPB.length) return '';
+
+  if (resumir && obra.situacoesGeoPB.length > 1) {
+    const resumo = obra.resumoGeoPB;
+    const situacoes = resumo.porSituacao
+      .map(function (item) {
+        return `${item.contratos}× “${esc(item.situacao)}”`;
+      })
+      .join(' · ');
+
+    let compartilhado = '';
+    if (resumo.outrasObrasComContratoCompartilhado > 0) {
+      compartilhado = ` — contratos compartilhados com ${outrasObras(resumo.outrasObrasComContratoCompartilhado)}`;
+    }
+
+    return `<span class="selo geo resumo">GeoPB (TCE-PB): ${obra.situacoesGeoPB.length} situações em contratos diferentes — ${situacoes}${compartilhado} (ver detalhes)</span>`;
+  }
+
+  const sufixo = obra.possuiContratoCompartilhado ? ' (contrato compartilhado)' : '';
+  return obra.situacoesGeoPB
+    .map(function (situacao) {
+      return `<span class="selo geo">Situação GeoPB (TCE-PB): ${esc(situacao)}${sufixo}</span>`;
+    })
+    .join('');
+}
+
+// Versão curta do selo do GeoPB para os cards
+function selosGeoCard(obra) {
+  if (!obra.situacoesGeoPB.length) return '';
+
+  if (obra.situacoesGeoPB.length > 1) {
+    return `<span class="selo geo">GeoPB: ${obra.situacoesGeoPB.length} situações diferentes</span>`;
+  }
+
+  return `<span class="selo geo">GeoPB: ${esc(obra.situacoesGeoPB[0])}</span>`;
+}
+
+function selosCard(obra) {
+  const selos = [];
+
+  if (obra.prazoUltrapassadoNaColeta) selos.push('Prazo previsto ultrapassado');
+  if (obra.possuiDistrato) selos.push('Contrato com distrato');
+  if (obra.possuiMultiplosContratos) selos.push('Vários contratos vinculados');
+  if (obra.mencionaRegistroDePrecos) selos.push('Registro de preços');
+
+  const html = selos
+    .map(function (nomeSelo) {
+      return `<span class="selo">${nomeSelo}</span>`;
+    })
+    .join('');
+
+  return html + selosGeoCard(obra);
+}
+
+function selosDetalhe(obra) {
+  const selos = [];
+
+  if (obra.prazoUltrapassadoNaColeta) {
+    selos.push('Prazo previsto ultrapassado — situação não atualizada na fonte');
+  }
+  if (obra.possuiDistrato) selos.push('Possui contrato com distrato');
+  if (obra.possuiMultiplosContratos) selos.push('Múltiplos contratos vinculados');
+  if (obra.mencionaRegistroDePrecos) selos.push('SRP (Sistema de Registro de Preços)');
+
+  const html = selos
+    .map(function (nomeSelo) {
+      return `<span class="selo">${nomeSelo}</span>`;
+    })
+    .join('');
+
+  return html + selosGeo(obra, true);
+}
+
+function rotuloValor(obra) {
+  if (obra.possuiMultiplosContratos || obra.possuiContratoCompartilhado) {
+    return 'Contratos vinculados (não é o custo só desta obra)';
+  }
+  return 'Valor contratado';
+}
+
+const DOCS = {
+  projeto_basico_url: 'Projeto básico',
+  ordem_servico_url: 'Ordem de serviço',
+  planilha_contratada_url: 'Planilha contratada',
+};
+
+function botao(url, rotulo) {
+  return `<p><a class="botao" href="${esc(url)}" target="_blank" rel="noopener">${rotulo}</a></p>`;
+}
+
+function campos(pares) {
+  const linhas = pares
+    .map(function (par) {
+      return `<dt>${par[0]}</dt><dd>${esc(par[1])}</dd>`;
+    })
+    .join('');
+
+  return `<dl>${linhas}</dl>`;
+}
+
+function geopb(dadosGeo) {
+  if (!dadosGeo) return '';
+
+  const dados = campos([
+    ['Situação GeoPB (TCE-PB)', texto(dadosGeo.situacao)],
+    ['Tipo de obra', texto(dadosGeo.tipoObra)],
+    ['Previsão de conclusão no GeoPB', data(dadosGeo.dataPrevisaoConclusao)],
+  ]);
+
+  const documentos = Object.entries(dadosGeo.documentos)
+    .map(function (documento) {
+      const chave = documento[0];
+      const url = documento[1];
+      return `<li>${link(url, DOCS[chave])}</li>`;
+    })
+    .join('');
+
+  return `${dados}
+  ${botao(dadosGeo.urlDetalhes, 'Ver ficha oficial no GeoPB')}
+  <ul>${documentos}</ul>`;
+}
+
+function resumoGeo(obra) {
+  if (!obra.temGeoPB) return '';
+
+  const resumo = obra.resumoGeoPB;
+  const temMultiplas = resumo.porSituacao.length > 1;
+  const compartilhado = resumo.outrasObrasComContratoCompartilhado > 0;
+
+  if (!temMultiplas && !compartilhado) return '';
+
+  const licitacoes = [
+    ...new Set(
+      obra.contratos
+        .map(function (contrato) { return contrato.numeroLicitacao; })
+        .filter(Boolean)
+    ),
+  ];
+
+  const semGeo = Math.max(0, resumo.totalContratos - resumo.contratosComGeoPB);
+
+  const itens = resumo.porSituacao.map(function (itemSituacao) {
+    const numeros = itemSituacao.numerosContrato ?? [];
+    let detalhe = '';
+
+    if (numeros.length > 0 && numeros.length <= 3) {
+      detalhe = ` — ${numeros.map(esc).join(', ')}`;
+    } else if (numeros.length > 3) {
+      detalhe = ` <details><summary>ver números dos contratos</summary><p>${numeros.map(esc).join(', ')}</p></details>`;
+    }
+
+    return `<li>${plural(itemSituacao.contratos, 'contrato', 'contratos')}: “${esc(itemSituacao.situacao)}”${detalhe}</li>`;
+  });
+
+  if (semGeo > 0) {
+    const numerosSemGeo = resumo.contratosSemGeoPB ?? [];
+    let textoNumeros = '';
+    if (numerosSemGeo.length > 0) {
+      textoNumeros = `: ${numerosSemGeo.map(esc).join(', ')}`;
+    }
+    itens.push(`<li>${plural(semGeo, 'contrato', 'contratos')} sem correspondência no GeoPB${textoNumeros}</li>`);
+  }
+
+  let textoFichas = '';
+  if (resumo.fichasDistintas > 0) {
+    const rotuloFichas = resumo.fichasDistintas === 1
+      ? '1 ficha'
+      : `${resumo.fichasDistintas} fichas distintas`;
+    textoFichas = `, em ${rotuloFichas}`;
+  }
+
+  let textoLicitacao = '';
+  if (licitacoes.length > 0) {
+    const rotuloLicitacao = licitacoes.length === 1 ? 'licitação' : 'licitações';
+    textoLicitacao = ` (${rotuloLicitacao} ${esc(licitacoes.join(', '))})`;
+  }
+
+  const avisoMulti = temMultiplas
+    ? '<p>As situações são de contratos diferentes vinculados à obra, não de uma mesma ficha do GeoPB.</p>'
+    : '';
+  const avisoCompartilhado = compartilhado
+    ? `<p>Contratos compartilhados com ${outrasObras(resumo.outrasObrasComContratoCompartilhado)}: a situação e a ficha do GeoPB podem se referir a outra delas.</p>`
+    : '';
+
+  return `<div class="aviso resumo-geo">
+    <p><strong>Resumo do GeoPB (TCE-PB) por contrato</strong></p>
+    <p>Esta obra tem ${plural(resumo.totalContratos, 'contrato vinculado', 'contratos vinculados')}${textoLicitacao}; ${plural(resumo.contratosComGeoPB, 'contrato tem', 'contratos têm')} correspondência no GeoPB${textoFichas}.</p>
+    <ul>${itens.join('')}</ul>
+    ${avisoMulti}
+    ${avisoCompartilhado}
+  </div>`;
+}
+
+function item(obra) {
+  const titulo = esc(texto(obra.objetoCompleto));
+  return `<li class="card-obra">
+  <div class="card-conteudo">
+    <h3 class="card-titulo" title="${titulo}">${titulo}</h3>
+    <p class="card-local">Obra ${obra.numero}/${obra.ano}. ${esc(texto(obra.localizacao))}</p>
+    <p class="card-selos">${selosCard(obra)}</p>
+  </div>
+  <dl class="card-dados">
+    <dt>Situação na fonte</dt><dd>${esc(texto(obra.situacaoOriginal))}</dd>
+    <dt>${rotuloValor(obra)}</dt><dd>${moeda(obra.valorExibicao)}</dd>
+  </dl>
+  <button type="button" class="botao-detalhes" data-id="${obra.obraId}" aria-label="Ver detalhes da obra ${obra.numero}/${obra.ano}">Ver detalhes da obra</button>
+</li>`;
+}
+
+function contrato(dadosContrato) {
+  const dados = [
+    ['Empresa', texto(dadosContrato.empresaContratada)],
+    ['Licitação', texto(dadosContrato.numeroLicitacao)],
+    ['Valor do contrato', moeda(dadosContrato.valorContrato)],
+    ['Valor atualizado (SECOB)', moeda(dadosContrato.valorAtualizado)],
+    ['Fiscal', texto(dadosContrato.fiscal)],
+    ['Vigência', texto(dadosContrato.vigencia)],
+    ['Publicação', texto(dadosContrato.publicacao)],
+  ];
+
+  if (dadosContrato.dataDistrato) {
+    dados.push(['Distrato', dadosContrato.dataDistrato]);
+  }
+
+  const atos = dadosContrato.atos
+    .map(function (ato) {
+      const titulo = `Portaria ${ato.numero ?? ''} (PDF)`;
+      return `<li>${link(ato.urlPdf, titulo)} ${esc(ato.data ?? '')}</li>`;
+    })
+    .join('');
+
+  return `<section>
+  <h3>Contrato ${esc(texto(dadosContrato.numeroContrato))}</h3>
+  ${campos(dados)}
+  ${geopb(dadosContrato.geopb)}
+  <p>${link(dadosContrato.urlSecob, 'Ficha na SECOB')}</p>
+  <ul>${atos}</ul>
+</section>`;
+}
+
+function abrir(obra, coleta) {
+  const dados = campos([
+    ['Situação na fonte', texto(obra.situacaoOriginal)],
+    ['Órgão', texto(obra.orgao)],
+    ['Localização', texto(obra.localizacao)],
+    ['Início', data(obra.dataInicio)],
+    ['Previsão', data(obra.dataPrevisao)],
+    ['Conclusão', data(obra.dataConclusao)],
+    [rotuloValor(obra), moeda(obra.valorExibicao)],
+    ['Descrição original', texto(obra.descricaoOriginal)],
+    ['Data da coleta', data(coleta)],
+  ]);
+
+  const linkTransparencia = link(obra.urlTransparencia, 'Consulta de obras no Portal da Transparência');
+  const textoGeo = obra.temGeoPB
+    ? '<p>Cruzamento feito pelo número do contrato. Confira se o objeto da ficha do GeoPB é o desta obra.</p>'
+    : botao('https://geopb.tce.pb.gov.br/painel', 'Consultar no GeoPB');
+  const contratos = obra.contratos.map(contrato).join('') || '<p>Nenhum contrato informado pela fonte.</p>';
+
+  $('detalhe-corpo').innerHTML = `
+    <h2 id="detalhe-titulo">Obra ${obra.numero}/${obra.ano}</h2>
+    <p>${esc(texto(obra.objetoCompleto))}</p>
+    <p>${selosDetalhe(obra)}</p>
+    ${resumoGeo(obra)}
+    ${dados}
+    <p>${linkTransparencia}</p>
+    ${textoGeo}
+    ${contratos}`;
+
+  $('detalhe').showModal();
+}
+
+function desenhar() {
+  $('lista').innerHTML = resultado.slice(0, visiveis).map(item).join('');
+
+  if (resultado.length) {
+    $('contagem').textContent = `${resultado.length.toLocaleString('pt-BR')} obras encontradas`;
+  } else {
+    $('contagem').textContent = 'Nenhuma obra encontrada. Tente outro termo ou limpe os filtros.';
+  }
+
+  $('mais').hidden = visiveis >= resultado.length;
+}
+
+function aplicar() {
+  const dadosFormulario = new FormData($('filtros'));
+  const filtros = Object.fromEntries(dadosFormulario);
+  resultado = filtrar(obras, filtros);
+  visiveis = PAGINA;
+  desenhar();
+}
+
+function opcoes(nome, valores, contar) {
+  const select = $('filtros').elements[nome];
+
+  valores.forEach(function (valor) {
+    const rotulo = contar ? `${valor} (${contar(valor)})` : valor;
+    select.append(new Option(rotulo, valor));
+  });
+}
+
+function rotularOpcao(nome, valor, rotulo) {
+  const select = $('filtros').elements[nome];
+  const opcao = Array.from(select.options).find(function (itemOpcao) {
+    return itemOpcao.value === valor;
+  });
+
+  if (opcao) opcao.textContent = rotulo;
+}
+
+function valoresUnicos(campo) {
+  const valores = obras
+    .map(function (obra) {
+      return obra[campo];
+    })
+    .filter(Boolean);
+
+  return [...new Set(valores)].sort();
+}
+
+async function iniciar() {
+  try {
+    const resposta = await fetch('data/obras-normalizado.json');
+    if (!resposta.ok) throw new Error(resposta.status);
+
+    const json = await resposta.json();
+    const meta = json.meta;
+    obras = json.obras;
+    indexar(obras);
+
+    opcoes('situacao', valoresUnicos('situacaoOriginal'));
+    opcoes('ano', valoresUnicos('ano').reverse());
+    opcoes('orgao', valoresUnicos('orgao'));
+
+    const situacoesGeo = [...new Set(
+      obras.flatMap(function (obra) {
+        return obra.situacoesGeoPB;
+      })
+    )].sort();
+
+    opcoes('geopb', situacoesGeo, function (situacao) {
+      return obras.filter(function (obra) {
+        return obra.situacoesGeoPB.includes(situacao);
+      }).length;
+    });
+
+    const totalComGeo = obras.filter(function (obra) {
+      return obra.temGeoPB;
+    }).length;
+    const totalMultiGeo = obras.filter(function (obra) {
+      return obra.situacoesGeoPB.length > 1;
+    }).length;
+
+    rotularOpcao('geopb', 'com', `Com dados do GeoPB (${totalComGeo})`);
+    rotularOpcao('geopb', 'multi', `Com múltiplas situações no GeoPB (${totalMultiGeo})`);
+
+    $('coleta').textContent = data(meta.dataColeta);
+    $('coleta-geopb').textContent = data(meta.dataColetaGeoPB);
+    $('ultima-conclusao').textContent = data(meta.ultimaConclusaoRegistrada);
+    $('total').textContent = moeda(meta.valorTotalContratosUnicos);
+
+    const totalConcluidas = obras.filter(function (obra) {
+      return obra.situacaoOriginal === 'Concluída';
+    }).length;
+    const totalPrazo = obras.filter(function (obra) {
+      return obra.prazoUltrapassadoNaColeta;
+    }).length;
+    const formatarNumero = function (valor) {
+      return valor.toLocaleString('pt-BR');
+    };
+
+    $('indicadores').innerHTML = [
+      [formatarNumero(meta.totalObrasUnicas), 'obras'],
+      [formatarNumero(meta.totalContratosUnicos), 'contratos únicos'],
+      [formatarNumero(totalConcluidas), 'com situação “Concluída”'],
+      [formatarNumero(totalPrazo), 'com prazo previsto ultrapassado e sem conclusão informada'],
+    ]
+      .map(function (indicador) {
+        return `<li><strong>${indicador[0]}</strong> ${indicador[1]}</li>`;
+      })
+      .join('');
+
+    $('filtros').addEventListener('input', aplicar);
+    $('filtros').addEventListener('submit', function (evento) {
+      evento.preventDefault();
+    });
+    $('filtros').addEventListener('reset', function () {
+      setTimeout(aplicar);
+    });
+
+    $('mais').addEventListener('click', function () {
+      visiveis += PAGINA;
+      desenhar();
+    });
+
+    $('lista').addEventListener('click', function (evento) {
+      const botaoClicado = evento.target.closest('button[data-id]');
+      if (!botaoClicado) return;
+
+      const obraEncontrada = obras.find(function (obra) {
+        return obra.obraId === botaoClicado.dataset.id;
+      });
+
+      abrir(obraEncontrada, meta.dataColeta);
+    });
+
+    aplicar();
+  } catch (erro) {
+    console.error(erro);
+    $('contagem').textContent = 'Não foi possível carregar os dados. Abra o projeto por um servidor local (não por file://) e recarregue.';
+  }
+}
+
+iniciar();
