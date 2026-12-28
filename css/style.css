@@ -45,6 +45,13 @@ h1 {
   color: var(--placa);
 }
 
+.total-exato {
+  display: block;
+  margin-top: .15rem;
+  font-size: .875rem;
+  color: #c9d6de;
+}
+
 .aviso-curto {
   max-width: 70ch;
   margin: .75rem 0 0;
@@ -83,6 +90,13 @@ h1 {
 .nota-filtro {
   max-width: 75ch;
   margin: .5rem 0 0;
+  font-size: .8rem;
+  color: #4d6271;
+}
+
+.nota-termos {
+  max-width: 70ch;
+  margin: .5rem 0;
   font-size: .8rem;
   color: #4d6271;
 }

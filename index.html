@@ -11,7 +11,7 @@
   <header>
     <h1>Obras públicas de Campina Grande</h1>
     <p>Projeto acadêmico independente, sem vínculo com a Prefeitura ou o TCE-PB. Coleta: Prefeitura em <strong id="coleta">…</strong>; GeoPB/TCE-PB em <strong id="coleta-geopb">…</strong>.</p>
-    <p class="total"><span>Valor total contratado</span> <strong id="total">…</strong></p>
+    <p class="total"><span>Valor total contratado</span> <strong id="total">…</strong> <small id="total-exato" class="total-exato">…</small></p>
     <ul id="indicadores"></ul>
     <p class="aviso-curto">A base municipal não registra conclusões desde <strong id="ultima-conclusao">…</strong>. Isso não confirma atraso.</p>
     <details class="entenda">
@@ -24,7 +24,7 @@
     <form id="filtros" role="search">
       <label>Buscar obra <input type="search" name="busca" placeholder="Ex: nome da rua, bairro, escola ou empresa"></label>
       <details class="filtros-extras">
-        <summary>Filtrar e ordenar</summary>
+        <summary id="resumo-filtros">Filtrar e ordenar</summary>
         <div class="campos-filtro">
           <label>Situação <select name="situacao"><option value="">Todas</option></select></label>
           <label>Ano <select name="ano"><option value="">Todos</option></select></label>

@@ -19,6 +19,27 @@ function outrasObras(quantidade) {
   return `outras ${quantidade} obras`;
 }
 
+// Mostra o total em milhões/bilhões no destaque do cabeçalho
+function valorResumido(valor) {
+  if (valor >= 1000000000) {
+    const bilhoes = (valor / 1000000000).toLocaleString('pt-BR', {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    });
+    return `R$ ${bilhoes} ${bilhoes === '1,0' ? 'bilhão' : 'bilhões'}`;
+  }
+
+  if (valor >= 1000000) {
+    const milhoes = (valor / 1000000).toLocaleString('pt-BR', {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    });
+    return `R$ ${milhoes} ${milhoes === '1,0' ? 'milhão' : 'milhões'}`;
+  }
+
+  return moeda(valor);
+}
+
 // Monta o selo do GeoPB usado no modal (com o resumo completo quando há várias situações)
 function selosGeo(obra, resumir) {
   if (!obra.situacoesGeoPB.length) return '';
@@ -356,6 +377,7 @@ function abrir(obra, coleta) {
         <span class="botao-copiar-texto">Copiar link desta obra</span>
       </button>
     </p>
+    <p class="nota-termos"><strong>GeoPB:</strong> painel de obras do TCE-PB, cruzado pelo número do contrato. <strong>Distrato:</strong> registro de encerramento antecipado do contrato. <strong>Situação na fonte:</strong> texto original da Prefeitura, sem interpretação nossa.</p>
     <p>${selosDetalhe(obra)}</p>
     ${resumoGeo(obra)}
     ${dados}
@@ -383,9 +405,23 @@ function desenhar() {
   $('mais').hidden = visiveis >= resultado.length;
 }
 
+function atualizarResumoFiltros(filtros) {
+  const campos = ['busca', 'situacao', 'ano', 'orgao', 'geopb'];
+  const ativos = campos.filter(function (campo) {
+    return String(filtros[campo] ?? '').trim() !== '';
+  }).length;
+
+  if (ativos > 0) {
+    $('resumo-filtros').textContent = `Filtrar e ordenar (${ativos} ${ativos === 1 ? 'ativo' : 'ativos'})`;
+  } else {
+    $('resumo-filtros').textContent = 'Filtrar e ordenar';
+  }
+}
+
 function aplicar() {
   const dadosFormulario = new FormData($('filtros'));
   const filtros = Object.fromEntries(dadosFormulario);
+  atualizarResumoFiltros(filtros);
   resultado = filtrar(obras, filtros);
   visiveis = PAGINA;
   desenhar();
@@ -458,7 +494,8 @@ async function iniciar() {
     $('coleta').textContent = data(meta.dataColeta);
     $('coleta-geopb').textContent = data(meta.dataColetaGeoPB);
     $('ultima-conclusao').textContent = data(meta.ultimaConclusaoRegistrada);
-    $('total').textContent = moeda(meta.valorTotalContratosUnicos);
+    $('total').textContent = valorResumido(meta.valorTotalContratosUnicos);
+    $('total-exato').textContent = `Valor exato: ${moeda(meta.valorTotalContratosUnicos)}`;
 
     const totalConcluidas = obras.filter(function (obra) {
       return obra.situacaoOriginal === 'Concluída';
